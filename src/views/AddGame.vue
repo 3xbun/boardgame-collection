@@ -158,6 +158,7 @@
 import { ref, onMounted, computed } from "vue";
 import { getBoardGame, searchBoardGames } from "../bggApi.js";
 import { addGame, listGames } from "../nocoApi.js";
+import { canonicalTagsFromLinks } from "../tags.js";
 import { showToast } from "../toast.js";
 import { i18n } from "../i18n.js";
 
@@ -249,17 +250,8 @@ const getBG = (id, fallback = null) => {
     });
 };
 
-const extractTags = (game) => {
-  const links = game?.link;
-  if (!Array.isArray(links)) return "";
-  return links
-    .filter(
-      (link) =>
-        link.type === "boardgamecategory" || link.type === "boardgamemechanic",
-    )
-    .map((link) => link.value)
-    .join(", ");
-};
+const extractTags = (game) =>
+  canonicalTagsFromLinks(game?.link, game?.name?.value || game?.name || "").join(", ");
 
 const addToCollection = () => {
   isAdding.value = true;
