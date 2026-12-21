@@ -1,4 +1,5 @@
 import { createI18n } from "vue-i18n";
+import extra from "./i18n-extra.js";
 
 const messages = {
   th: {
@@ -447,6 +448,10 @@ const messages = {
     all: "全部",
   },
 };
+
+Object.keys(extra).forEach((lang) => {
+  messages[lang] = { ...(messages[lang] || {}), ...extra[lang] };
+});
 
 export const i18n = createI18n({
   legacy: false,

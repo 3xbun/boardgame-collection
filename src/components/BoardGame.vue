@@ -55,6 +55,18 @@
                 >{{ bgData.minage.value }}+ {{ $t('yearsUnit') }}</span
               >
             </div>
+
+            <div v-if="game?.Shelf" class="info-pill pill-violet">
+              <i class="fa-duotone fa-box-archive"></i>
+              <span class="pill-label">{{ $t('shelf') }}</span>
+              <span class="pill-text">{{ game.Shelf }}</span>
+            </div>
+
+            <div v-if="loan" class="info-pill pill-amber">
+              <i class="fa-duotone fa-hand-holding-hand"></i>
+              <span class="pill-label">{{ $t('onLoan') }}</span>
+              <span class="pill-text">{{ loan.Borrower }}</span>
+            </div>
           </div>
         </div>
 
@@ -100,6 +112,24 @@
           </div>
         </div>
 
+        <!-- Recent play history -->
+        <div class="modal-plays" v-if="plays.length">
+          <div class="tags-header">
+            <i class="fa-duotone fa-rectangle-list"></i>
+            <span>{{ $t('recentPlays') }} ({{ plays.length }})</span>
+          </div>
+          <ul class="plays-list">
+            <li v-for="play in plays.slice(0, 5)" :key="play.Id" class="play-row">
+              <span class="play-date">{{ play.PlayedOn || '—' }}</span>
+              <span class="play-meta">
+                <template v-if="play.PlayerNames">{{ play.PlayerNames }}</template>
+                <template v-else-if="play.Players">{{ play.Players }} {{ $t('people') }}</template>
+              </span>
+              <span v-if="play.Winner" class="play-win"><i class="fa-duotone fa-trophy"></i> {{ play.Winner }}</span>
+            </li>
+          </ul>
+        </div>
+
         <!-- Description Block -->
         <div class="modal-description-box">
           <h3>{{ $t('description') }}</h3>
@@ -116,11 +146,18 @@ import { computed, inject, onMounted, ref } from "vue";
 import { getBoardGame } from "../bggApi.js";
 import { showToast } from "../toast.js";
 import { i18n } from "../i18n.js";
+import { store, playsForGame, activeLoanForGame } from "../store.js";
 
 const bgData = ref({});
 const showModal = inject("showModal");
 const props = defineProps(["objectid"]);
 const ready = ref(false);
+
+const game = computed(() =>
+  store.games.find((g) => String(g.BGG_ID) === String(props.objectid)),
+);
+const loan = computed(() => (game.value ? activeLoanForGame(game.value.Id) : null));
+const plays = computed(() => (game.value ? playsForGame(game.value.Id) : []));
 
 const categories = computed(() => {
   const links = bgData.value.link;
@@ -439,6 +476,49 @@ onMounted(() => {
   border-radius: var(--radius-sm);
   font-size: 0.75rem;
   font-weight: 500;
+}
+
+.modal-plays {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  text-align: left;
+}
+
+.plays-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.play-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.78rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.play-date {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+}
+
+.play-meta {
+  color: var(--text-secondary);
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.play-win {
+  color: var(--warning);
+  font-weight: 700;
+  flex: 0 0 auto;
 }
 
 /* Beautiful scrollable description block */

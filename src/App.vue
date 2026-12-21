@@ -33,6 +33,7 @@
       </div>
     </div>
     <div class="container">
+      <AppNav />
       <RouterView v-slot="{ Component }">
         <transition name="fade" mode="out-in">
           <component :is="Component" />
@@ -57,9 +58,15 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { toasts } from './toast.js';
 import { i18n, setLanguage } from './i18n.js';
+import AppNav from './components/AppNav.vue';
+import { loadAll } from './store.js';
+
+onMounted(() => {
+  loadAll();
+});
 
 const currentLanguage = computed(() => i18n.global.locale.value);
 const langOpen = ref(false);
@@ -196,7 +203,7 @@ const selectLanguage = (code) => {
 }
 
 .container {
-  max-width: 680px;
+  max-width: 760px;
   width: 100%;
   background: rgba(30, 41, 59, 0.4);
   border: 1px solid rgba(255, 255, 255, 0.05);

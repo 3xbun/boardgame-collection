@@ -20,6 +20,9 @@
     <!-- BoardGame Modal Details Component -->
     <BoardGame :objectid="bgID" v-if="showModal" />
 
+    <!-- Play logging dialog -->
+    <PlayDialog v-if="playGame" :game="playGame" @close="playGame = null" @saved="playGame = null" />
+
     <!-- Stats Dashboard Widget -->
     <div class="stats-panel">
       <div class="stat-card">
@@ -200,6 +203,12 @@
               decoding="async"
             />
           </div>
+          <div v-if="item.Shelf" class="shelf-badge" :title="$t('shelf')">
+            <i class="fa-duotone fa-box-archive"></i> {{ item.Shelf }}
+          </div>
+          <div v-if="activeLoanForGame(item.Id)" class="loan-badge">
+            <i class="fa-duotone fa-hand-holding-hand"></i> {{ $t('onLoan') }}
+          </div>
         </div>
 
         <div class="card-content">
@@ -239,15 +248,10 @@
             </button>
             <button
               class="action-btn play-btn"
-              :disabled="playLoadingId === item.Id"
-              @click="play(item.Id, item.Name)"
+              @click="openPlay(item)"
               :title="$t('playLogTitle')"
             >
-              <i
-                v-if="playLoadingId === item.Id"
-                class="fa-duotone fa-spinner spin-loader"
-              ></i>
-              <i v-else class="fa-duotone fa-play"></i>
+              <i class="fa-duotone fa-play"></i>
               <span>{{ $t('play') }}</span>
             </button>
           </div>
@@ -260,21 +264,24 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, provide, ref } from "vue";
 import axios from "axios";
+import { useRoute } from "vue-router";
 import BoardGame from "../components/BoardGame.vue";
+import PlayDialog from "../components/PlayDialog.vue";
 import { showToast } from "../toast.js";
 import { i18n } from "../i18n.js";
-import { listGames, updateGame } from "../nocoApi.js";
+import { store, loadGames, loadPlays, loadLoans, activeLoanForGame } from "../store.js";
 
+const route = useRoute();
 const bgID = ref("");
 const showModal = ref(false);
 provide("showModal", showModal);
 
-const DB = ref([]);
+const DB = computed(() => store.games);
 const sortBy = ref("alphabetically");
 const sortOrder = ref("asc");
 const selectedTag = ref(null);
 const tagFilterOpen = ref(false);
-const playLoadingId = ref(null);
+const playGame = ref(null);
 const visibleCards = ref(new Set());
 let cardObserver;
 
@@ -396,50 +403,23 @@ const filterDB = computed(() => {
   });
 });
 
-const play = (id, gameName) => {
-  playLoadingId.value = id;
-  const item = DB.value.find((game) => game.Id === id);
-  const played = (Number(item?.Played) || 0) + 1;
-  updateGame(id, { Played: played }).then(() => {
-      // Find item in DB and increment Played reactively
-      if (item) {
-        item.Played = played;
-        // Update local storage to persist immediately
-        localStorage.setItem("BoardgameDB", JSON.stringify(DB.value));
-      }
-      playLoadingId.value = null;
-      showToast(
-        i18n.global.t("playLogged", { name: gameName }),
-        "success",
-      );
-
-      // Silently sync with backend database in the background
-      fetchCollectionSilently();
-    })
-    .catch((err) => {
-      console.error(err);
-      playLoadingId.value = null;
-      showToast(i18n.global.t("saveError"), "error");
-    });
+const openPlay = (item) => {
+  playGame.value = item;
 };
 
-const fetchCollectionSilently = () => {
-  listGames({ limit: 1000 }).then(({ games }) => {
-    DB.value = games;
-    localStorage.setItem("BoardgameDB", JSON.stringify(games));
-  });
+const openFromQuery = () => {
+  const queryId = route.query.game;
+  if (!queryId) return;
+  const game = store.games.find((g) => String(g.BGG_ID) === String(queryId));
+  if (game) openModal(game.BGG_ID);
 };
 
 onMounted(() => {
   observeCards();
-  if (localStorage.getItem("BoardgameDB")) {
-    DB.value = JSON.parse(localStorage.getItem("BoardgameDB"));
-  }
-
-  listGames({ limit: 1000 }).then(({ games }) => {
-    DB.value = games;
-    localStorage.setItem("BoardgameDB", JSON.stringify(games));
-  });
+  openFromQuery();
+  loadGames().then(openFromQuery).catch(() => {});
+  loadPlays().catch(() => {});
+  loadLoans().catch(() => {});
 });
 
 onBeforeUnmount(() => {
@@ -864,6 +844,40 @@ h1 {
 
 .language-badge .flag {
   height: 2rem;
+}
+
+.shelf-badge {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #e0e7ff;
+  padding: 0.12rem 0.4rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.68rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  cursor: default;
+}
+
+.loan-badge {
+  position: absolute;
+  bottom: 0.5rem;
+  right: 0.5rem;
+  background: rgba(239, 68, 68, 0.92);
+  color: #fff;
+  padding: 0.12rem 0.45rem;
+  border-radius: 2rem;
+  font-size: 0.65rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  cursor: default;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
 }
 
 /* Card Information Body */

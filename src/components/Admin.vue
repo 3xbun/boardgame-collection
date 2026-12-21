@@ -91,7 +91,7 @@
 				<div v-else-if="games.length === 0" class="empty-admin">{{ $t('noGameData') }}</div>
 				<div v-else class="table-wrap">
 					<table>
-						<thead><tr><th>{{ $t('gameName') }}</th><th>BGG ID</th><th>{{ $t('playerCount') }}</th><th>{{ $t('time') }}</th><th>{{ $t('played') }}</th><th></th></tr></thead>
+						<thead><tr><th>{{ $t('gameName') }}</th><th>BGG ID</th><th>{{ $t('playerCount') }}</th><th>{{ $t('shelf') }}</th><th>{{ $t('time') }}</th><th>{{ $t('played') }}</th><th></th></tr></thead>
 						<tbody>
 							<tr v-for="game in sortedGames" :key="game.Id">
 								<td class="game-cell">
@@ -100,6 +100,15 @@
 								</td>
 								<td>{{ game.BGG_ID }}</td>
 								<td>{{ game.Player || "-" }}</td>
+								<td class="shelf-cell">
+									<input
+										class="shelf-input"
+										type="text"
+										:value="game.Shelf || ''"
+										:placeholder="'—'"
+										@change="saveShelf(game, $event.target.value)"
+									/>
+								</td>
 								<td>{{ game.Playtime || 0 }} {{ $t('minutes') }}</td>
 								<td>{{ game.Played || 0 }}</td>
 								<td class="row-actions">
@@ -118,7 +127,8 @@
 import axios from "axios";
 import { computed, onMounted, ref } from "vue";
 import { getBoardGame, searchBoardGames } from "../bggApi.js";
-import { addGame, deleteGame, listGames } from "../nocoApi.js";
+import { addGame, deleteGame, listGames, updateGame } from "../nocoApi.js";
+import { store } from "../store.js";
 import { showToast } from "../toast.js";
 import { i18n } from "../i18n.js";
 
@@ -221,6 +231,17 @@ const removeGame = (game) => {
 	}).catch(() => showToast(i18n.global.t("deleteError"), "error"));
 };
 
+const saveShelf = (game, value) => {
+	const shelf = value.trim();
+	if ((game.Shelf || "") === shelf) return;
+	updateGame(game.Id, { Shelf: shelf || null }).then(() => {
+		game.Shelf = shelf;
+		const local = store.games.find((item) => item.Id === game.Id);
+		if (local) local.Shelf = shelf;
+		showToast(i18n.global.t("saved"), "success");
+	}).catch(() => showToast(i18n.global.t("saveError"), "error"));
+};
+
 onMounted(() => {
 	if (authenticated.value) loadGames();
 });
@@ -265,12 +286,14 @@ input:focus { outline: 2px solid var(--border-focus); outline-offset: 1px; }
 .form-submit { grid-column: 1 / -1; justify-self: start; }
 .table-wrap { overflow-x: auto; margin-top: 1rem; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .82rem; }
-th:nth-child(1), td:nth-child(1) { width: 45%; }
-th:nth-child(2), td:nth-child(2) { width: 13%; }
-th:nth-child(3), td:nth-child(3) { width: 11%; }
-th:nth-child(4), td:nth-child(4) { width: 13%; }
-th:nth-child(5), td:nth-child(5) { width: 8%; }
-th:nth-child(6), td:nth-child(6) { width: 10%; }
+th:nth-child(1), td:nth-child(1) { width: 33%; }
+th:nth-child(2), td:nth-child(2) { width: 10%; }
+th:nth-child(3), td:nth-child(3) { width: 10%; }
+th:nth-child(4), td:nth-child(4) { width: 11%; }
+th:nth-child(5), td:nth-child(5) { width: 12%; }
+th:nth-child(6), td:nth-child(6) { width: 8%; }
+th:nth-child(7), td:nth-child(7) { width: 16%; }
+.shelf-input { width: 100%; margin: 0; padding: .3rem .4rem; font-size: .78rem; }
 th { color: var(--text-muted); font-size: .7rem; text-align: left; text-transform: uppercase; }
 th, td { padding: .75rem .5rem; border-bottom: 1px solid rgba(255,255,255,.07); }
 td:first-child { color: var(--text-primary); font-weight: 650; }
@@ -288,10 +311,10 @@ td:first-child { color: var(--text-primary); font-weight: 650; }
 	.game-form { grid-template-columns: 1fr; }
 	.form-submit { grid-column: auto; }
 	table { font-size: .76rem; }
-	th:nth-child(2), td:nth-child(2), th:nth-child(5), td:nth-child(5) { display: none; }
-	th:nth-child(1), td:nth-child(1) { width: 62%; }
-	th:nth-child(3), td:nth-child(3) { width: 14%; }
-	th:nth-child(4), td:nth-child(4) { width: 14%; }
-	th:nth-child(6), td:nth-child(6) { width: 10%; }
+	th:nth-child(2), td:nth-child(2), th:nth-child(5), td:nth-child(5), th:nth-child(3), td:nth-child(3) { display: none; }
+	th:nth-child(1), td:nth-child(1) { width: 44%; }
+	th:nth-child(4), td:nth-child(4) { width: 18%; }
+	th:nth-child(6), td:nth-child(6) { width: 14%; }
+	th:nth-child(7), td:nth-child(7) { width: 24%; }
 }
 </style>
